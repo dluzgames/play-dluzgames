@@ -70,6 +70,16 @@ function computeFormats(game) {
   return formats;
 }
 
+function sanitizeTags(tagsInput) {
+  if (Array.isArray(tagsInput)) {
+    return tagsInput.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 12);
+  }
+  if (typeof tagsInput === 'string') {
+    return tagsInput.split(',').map((t) => t.trim()).filter(Boolean).slice(0, 12);
+  }
+  return [];
+}
+
 function sanitizeGame(input, existing = null) {
   const now = new Date().toISOString();
   const title = String(input.title || existing?.title || '').trim().slice(0, 120);
@@ -97,6 +107,7 @@ function sanitizeGame(input, existing = null) {
     networkGuide: String(input.networkGuide ?? existing?.networkGuide ?? '').trim().slice(0, 1000),
     featured: Boolean(input.featured ?? existing?.featured ?? false),
     published: Boolean(input.published ?? existing?.published ?? true),
+    tags: sanitizeTags(input.tags !== undefined ? input.tags : (existing?.tags || [])),
     createdAt: existing?.createdAt || now,
     updatedAt: now
   };

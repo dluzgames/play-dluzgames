@@ -30,6 +30,12 @@
     return /multiplayer|co-op|rede|online/i.test(game.mode || '');
   }
 
+  function isTocantins(game) {
+    const tags = Array.isArray(game.tags) ? game.tags.map((t) => String(t).toLowerCase()) : [];
+    if (tags.includes('tocantins')) return true;
+    return /tocantins|para[ií]so/i.test(`${game.title || ''} ${game.tagline || ''}`);
+  }
+
   function formatLabel(fmt) {
     if (fmt === 'browser') return 'Navegador';
     if (fmt === 'apk') return 'Android APK';
@@ -63,9 +69,10 @@
       if (state.filter === 'apk' && !g.formats.includes('apk')) return false;
       if (state.filter === 'pc' && !g.formats.includes('pc')) return false;
       if (state.filter === 'multiplayer' && !isMultiplayer(g)) return false;
+      if (state.filter === 'tocantins' && !isTocantins(g)) return false;
       if (state.search.trim()) {
         const q = state.search.trim().toLowerCase();
-        const hay = `${g.title} ${g.tagline} ${g.engine} ${g.mode}`.toLowerCase();
+        const hay = `${g.title} ${g.tagline} ${g.engine} ${g.mode} ${(g.tags || []).join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;

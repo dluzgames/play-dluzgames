@@ -232,6 +232,7 @@
               </div>
 
               <div class="field"><label>Controles</label><input name="controls" value="${v('controls')}" placeholder="WASD / Setas + Espaço" /></div>
+              <div class="field"><label>Tags (separadas por vírgula)</label><input name="tags" value="${esc((current?.tags || []).join(', '))}" placeholder="Tocantins, Arcade" /></div>
               <div class="field"><label>Instruções de Rede / Multiplayer</label><textarea name="networkGuide" rows="2" placeholder="Como entrar na sala ou conectar em rede">${v('networkGuide')}</textarea></div>
 
               <div class="checks">
@@ -336,6 +337,7 @@
           pcVersion: form.pcVersion.value,
           pcSize: form.pcSize.value,
           controls: form.controls.value,
+          tags: form.tags.value,
           networkGuide: form.networkGuide.value,
           published: form.published.checked,
           featured: form.featured.checked,
