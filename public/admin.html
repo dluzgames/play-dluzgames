@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — DLuz Play</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .admin-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 24px; align-items: start; }
+    .panel-box { border-radius: 22px; padding: 26px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .field label { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+    .field input, .field textarea, .field select {
+      width: 100%; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.05); color: var(--text); padding: 10px 12px; font-size: 13.5px; outline: none;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--accent); }
+    .field select option { background: #10131c; color: #f5f5f7; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row-upload { display: flex; gap: 8px; align-items: center; }
+    .upload-btn {
+      flex-shrink: 0; height: 39px; padding: 0 12px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.08);
+      color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .upload-btn:hover { background: rgba(255,255,255,0.15); }
+    .checks { display: flex; flex-wrap: wrap; gap: 18px; margin: 14px 0 20px; font-size: 13.5px; }
+    .checks label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+    .game-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 16px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03); margin-bottom: 10px;
+    }
+    .game-row-info { min-width: 0; }
+    .game-row-title { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .game-row-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .game-row-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .mini-btn {
+      height: 32px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06); color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .mini-btn:hover { background: rgba(255,255,255,0.14); }
+    .mini-btn.danger { color: #ff6961; border-color: rgba(255, 105, 97, 0.25); }
+    .status-pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.08); color: var(--text-secondary); }
+    .status-pill.live { background: rgba(48, 209, 88, 0.16); color: #30d158; }
+    .login-box { max-width: 420px; margin: 60px auto; }
+    @media (max-width: 960px) { .admin-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+  <div class="shell">
+    <header class="nav-wrap">
+      <nav class="nav-bar liquid-glass">
+        <a href="/" class="brand">
+          <span class="brand-mark">DL</span>
+          <span class="brand-text">
+            <span class="brand-title">DLuz Play · Admin</span>
+            <span class="brand-sub">Gerenciar Catálogo</span>
+          </span>
+        </a>
+        <div class="nav-actions">
+          <a href="/" class="nav-link-btn">Ver Vitrine</a>
+          <button id="logoutBtn" class="nav-link-btn" style="display:none;cursor:pointer" type="button">Sair</button>
+        </div>
+      </nav>
+    </header>
+
+    <main id="adminMain"></main>
+  </div>
+  <div id="toast" class="toast liquid-glass"></div>
+
+  <script>
+    const main = document.getElementById('adminMain');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const toastEl = document.getElementById('toast');
+    let token = localStorage.getItem('dluz_play_admin_token') || '';
+    let games = [];
+    let editingSlug = null;
+
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    async function api(url, opts = {}) {
+      const headers = { ...(opts.headers || {}) };
+      if (token) headers.Authorization = 'Bearer ' + token;
+      const res = await fetch(url, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        token = '';
+        localStorage.removeItem('dluz_play_admin_token');
+        renderLogin();
+        throw new Error(data.error || 'Não autorizado');
+      }
+      if (!res.ok) throw new Error(data.error || 'Erro na requisição');
+      return data;
+    }
+
+    function renderLogin() {
+      logoutBtn.style.display = 'none';
+      main.innerHTML = `
+        <section class="panel-box login-box">
+          <div class="overline">Acesso Restrito</div>
+          <h1 class="section-title" style="margin-bottom:8px">Painel DLuz Play</h1>
+          <p class="pillar-desc" style="margin-bottom:20px">Digite a senha administrativa para publicar jogos, enviar APKs ou pacotes Web.</p>
+          <form id="loginForm">
+            <div class="field">
+              <label for="pwInput">Senha do painel</label>
+              <input id="pwInput" type="password" placeholder="••••••••" required />
+            </div>
+            <button class="btn-primary" style="width:100%" type="submit">Entrar</button>
+          </form>
+        </section>
+      `;
+      document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const pw = document.getElementById('pwInput').value;
+          const res = await fetch('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: pw })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Senha incorreta');
+          token = data.token;
+          localStorage.setItem('dluz_play_admin_token', token);
+          await loadAdmin();
+        } catch (err) {
+          toast(err.message);
+        }
+      });
+    }
+
+    async function loadAdmin() {
+      logoutBtn.style.display = 'inline-flex';
+      const data = await api('/api/admin/games');
+      games = data.games || [];
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      const current = editingSlug ? games.find((g) => g.slug === editingSlug) : null;
+      const v = (k, def = '') => esc(current ? (current[k] ?? def) : def);
+
+      main.innerHTML = `
+        <div class="admin-grid">
+          <section class="panel-box">
+            <div class="section-header" style="margin-bottom:16px">
+              <h2 class="section-title">${current ? 'Editar Jogo' : 'Novo Jogo'}</h2>
+              ${current ? '<button id="cancelEdit" class="mini-btn" type="button">Novo</button>' : ''}
+            </div>
+            <form id="gameForm">
+              <div class="row-2">
+                <div class="field"><label>Título *</label><input name="title" value="${v('title')}" placeholder="Ex: Bomber DLuz Online" required /></div>
+                <div class="field"><label>Slug (URL)</label><input name="slug" value="${v('slug')}" placeholder="bomber-dluz" /></div>
+              </div>
+              <div class="field"><label>Frase curta (Tagline)</label><input name="tagline" value="${v('tagline')}" placeholder="Exploda obstáculos e jogue multiplayer no navegador ou APK." /></div>
+              <div class="field"><label>Descrição</label><textarea name="description" rows="3">${v('description')}</textarea></div>
+              <div class="row-2">
+                <div class="field">
+                  <label>Engine / Tecnologia</label>
+                  <select name="engine">
+                    ${['Godot Web','HTML5 / JS','Three.js','Phaser','Unity','Godot Mobile / PC','Outro'].map((opt) => `<option ${v('engine','HTML5 / JS')===opt?'selected':''}>${opt}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Modo de Jogo</label>
+                  <select name="mode">
+                    ${['Solo','Multiplayer Online','Co-op / Rede','Solo & Multiplayer'].map((opt) => `<option ${v('mode','Solo')===opt?'selected':''}>${opt}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Link da Capa (16:9) ou Upload</label>
+                <div class="row-upload">
+                  <input name="coverUrl" value="${v('coverUrl')}" placeholder="https://... ou /uploads/covers/..." />
+                  <button class="upload-btn" type="button" data-upload="cover">Subir Capa</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>URL do Jogo no Navegador (ou suba .zip com index.html)</label>
+                <div class="row-upload">
+                  <input name="browserUrl" value="${v('browserUrl')}" placeholder="https://... ou /uploads/games/..." />
+                  <button class="upload-btn" type="button" data-upload="webzip">Subir .ZIP</button>
+                </div>
+              </div>
+
+              <div class="row-2">
+                <div class="field">
+                  <label>Abertura no Navegador</label>
+                  <select name="embedMode">
+                    <option value="iframe" ${v('embedMode','iframe')==='iframe'?'selected':''}>Embutido em /jogar/slug</option>
+                    <option value="external" ${v('embedMode')==='external'?'selected':''}>Botão abrir em nova guia</option>
+                  </select>
+                </div>
+                <div class="field"><label>Vídeo YouTube (opcional)</label><input name="youtubeUrl" value="${v('youtubeUrl')}" placeholder="https://youtube.com/watch?v=..." /></div>
+              </div>
+
+              <div class="field">
+                <label>Download Android (.apk)</label>
+                <div class="row-upload">
+                  <input name="apkUrl" value="${v('apkUrl')}" placeholder="Link Release GitHub ou suba o .apk" />
+                  <button class="upload-btn" type="button" data-upload="apk">Subir .APK</button>
+                </div>
+              </div>
+              <div class="row-2">
+                <div class="field"><label>Versão APK</label><input name="apkVersion" value="${v('apkVersion')}" placeholder="v1.0.0" /></div>
+                <div class="field"><label>Tamanho APK</label><input name="apkSize" value="${v('apkSize')}" placeholder="28 MB" /></div>
+              </div>
+
+              <div class="field">
+                <label>Download PC (.exe / .zip)</label>
+                <div class="row-upload">
+                  <input name="pcUrl" value="${v('pcUrl')}" placeholder="Link Release GitHub ou suba o arquivo" />
+                  <button class="upload-btn" type="button" data-upload="pc">Subir PC</button>
+                </div>
+              </div>
+              <div class="row-2">
+                <div class="field"><label>Versão PC</label><input name="pcVersion" value="${v('pcVersion')}" placeholder="v1.0.0" /></div>
+                <div class="field"><label>Tamanho PC</label><input name="pcSize" value="${v('pcSize')}" placeholder="140 MB" /></div>
+              </div>
+
+              <div class="field"><label>Controles</label><input name="controls" value="${v('controls')}" placeholder="WASD / Setas + Espaço" /></div>
+              <div class="field"><label>Instruções de Rede / Multiplayer</label><textarea name="networkGuide" rows="2" placeholder="Como entrar na sala ou conectar em rede">${v('networkGuide')}</textarea></div>
+
+              <div class="checks">
+                <label><input type="checkbox" name="published" ${(!current || current.published) ? 'checked' : ''} /> Publicado na vitrine</label>
+                <label><input type="checkbox" name="featured" ${current?.featured ? 'checked' : ''} /> Destaque no Hero</label>
+                <label><input type="checkbox" name="crossOriginIsolated" ${current?.crossOriginIsolated ? 'checked' : ''} /> Godot 4 COOP/COEP</label>
+              </div>
+
+              <button class="btn-primary" style="width:100%" type="submit">${current ? 'Salvar Alterações' : 'Publicar Jogo'}</button>
+            </form>
+            <input id="hiddenFile" type="file" style="display:none" />
+          </section>
+
+          <section class="panel-box">
+            <div class="section-header" style="margin-bottom:16px">
+              <h2 class="section-title">Jogos Cadastrados</h2>
+              <span class="section-meta">${games.length} total</span>
+            </div>
+            <div>
+              ${games.map((g) => `
+                <div class="game-row">
+                  <div class="game-row-info">
+                    <div class="game-row-title">
+                      <span>${esc(g.title)}</span>
+                      <span class="status-pill ${g.published ? 'live' : ''}">${g.published ? 'Publicado' : 'Rascunho'}</span>
+                      ${g.featured ? '<span class="status-pill">Hero</span>' : ''}
+                    </div>
+                    <div class="game-row-sub">/jogar/${esc(g.slug)} · ${esc(g.engine)} · ${esc(g.mode)}</div>
+                  </div>
+                  <div class="game-row-btns">
+                    <button class="mini-btn" type="button" data-toggle="${esc(g.slug)}">${g.published ? 'Ocultar' : 'Publicar'}</button>
+                    <button class="mini-btn" type="button" data-edit="${esc(g.slug)}">Editar</button>
+                    <button class="mini-btn danger" type="button" data-del="${esc(g.slug)}">Excluir</button>
+                  </div>
+                </div>
+              `).join('') || '<p class="pillar-desc">Nenhum jogo cadastrado ainda.</p>'}
+            </div>
+          </section>
+        </div>
+      `;
+
+      const form = document.getElementById('gameForm');
+      const hiddenFile = document.getElementById('hiddenFile');
+      let uploadKind = '';
+
+      document.getElementById('cancelEdit')?.addEventListener('click', () => {
+        editingSlug = null;
+        renderDashboard();
+      });
+
+      form.querySelectorAll('[data-upload]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          uploadKind = btn.dataset.upload;
+          hiddenFile.value = '';
+          hiddenFile.click();
+        });
+      });
+
+      hiddenFile.addEventListener('change', async () => {
+        const file = hiddenFile.files[0];
+        if (!file) return;
+        const fd = new FormData();
+        fd.append('kind', uploadKind);
+        fd.append('slug', form.slug.value || form.title.value || 'jogo');
+        fd.append('file', file);
+        try {
+          toast('Enviando arquivo...');
+          const res = await api('/api/admin/upload', { method: 'POST', body: fd });
+          if (uploadKind === 'cover') form.coverUrl.value = res.url;
+          if (uploadKind === 'webzip') form.browserUrl.value = res.url;
+          if (uploadKind === 'apk') {
+            form.apkUrl.value = res.url;
+            if (!form.apkSize.value && res.sizeText) form.apkSize.value = res.sizeText;
+          }
+          if (uploadKind === 'pc') {
+            form.pcUrl.value = res.url;
+            if (!form.pcSize.value && res.sizeText) form.pcSize.value = res.sizeText;
+          }
+          toast('Arquivo enviado com sucesso!');
+        } catch (err) {
+          toast(err.message);
+        }
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          title: form.title.value,
+          slug: form.slug.value,
+          tagline: form.tagline.value,
+          description: form.description.value,
+          engine: form.engine.value,
+          mode: form.mode.value,
+          coverUrl: form.coverUrl.value,
+          browserUrl: form.browserUrl.value,
+          embedMode: form.embedMode.value,
+          youtubeUrl: form.youtubeUrl.value,
+          apkUrl: form.apkUrl.value,
+          apkVersion: form.apkVersion.value,
+          apkSize: form.apkSize.value,
+          pcUrl: form.pcUrl.value,
+          pcVersion: form.pcVersion.value,
+          pcSize: form.pcSize.value,
+          controls: form.controls.value,
+          networkGuide: form.networkGuide.value,
+          published: form.published.checked,
+          featured: form.featured.checked,
+          crossOriginIsolated: form.crossOriginIsolated.checked
+        };
+        try {
+          if (editingSlug) {
+            await api(`/api/admin/games/${editingSlug}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            toast('Jogo atualizado!');
+          } else {
+            await api('/api/admin/games', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            toast('Jogo criado!');
+          }
+          editingSlug = null;
+          await loadAdmin();
+        } catch (err) {
+          toast(err.message);
+        }
+      });
+
+      main.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          editingSlug = btn.dataset.edit;
+          renderDashboard();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      main.querySelectorAll('[data-toggle]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const g = games.find((item) => item.slug === btn.dataset.toggle);
+          if (!g) return;
+          await api(`/api/admin/games/${g.slug}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ published: !g.published })
+          });
+          await loadAdmin();
+        });
+      });
+
+      main.querySelectorAll('[data-del]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          if (!confirm(`Excluir "${btn.dataset.del}"?`)) return;
+          await api(`/api/admin/games/${btn.dataset.del}`, { method: 'DELETE' });
+          if (editingSlug === btn.dataset.del) editingSlug = null;
+          await loadAdmin();
+        });
+      });
+    }
+
+    logoutBtn.addEventListener('click', () => {
+      token = '';
+      localStorage.removeItem('dluz_play_admin_token');
+      renderLogin();
+    });
+
+    if (token) {
+      loadAdmin().catch(() => renderLogin());
+    } else {
+      renderLogin();
+    }
+  </script>
+</body>
+</html>

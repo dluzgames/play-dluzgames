@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DLuz Play — Jogos Online, APK & PC</title>
+  <meta name="description" content="Jogue direto no navegador ou baixe para Android e PC." />
+  <meta property="og:title" content="DLuz Play — Jogos Criados com IA" />
+  <meta property="og:description" content="Jogue direto no navegador ou baixe para Android e PC." />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#07080c" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+
+  <div class="shell">
+    <header class="nav-wrap">
+      <nav class="nav-bar liquid-glass" aria-label="Navegação principal">
+        <a href="/" class="brand" data-route="/">
+          <span class="brand-mark">DL</span>
+          <span class="brand-text">
+            <span class="brand-title">DLuz Play</span>
+            <span class="brand-sub">dluzgames.com.br</span>
+          </span>
+        </a>
+
+        <div class="nav-pills" id="filterPills" role="tablist" aria-label="Filtrar jogos">
+          <button class="pill-btn active" data-filter="all" type="button">Todos</button>
+          <button class="pill-btn" data-filter="browser" type="button">Navegador</button>
+          <button class="pill-btn" data-filter="multiplayer" type="button">Multiplayer</button>
+          <button class="pill-btn" data-filter="apk" type="button">Android APK</button>
+          <button class="pill-btn" data-filter="pc" type="button">PC Download</button>
+        </div>
+
+        <div class="nav-actions">
+          <label class="search-box" aria-label="Buscar jogo">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="searchInput" class="search-input" type="search" placeholder="Buscar jogo..." autocomplete="off" />
+          </label>
+          <a href="https://dluzgames.com.br" class="nav-link-btn" target="_blank" rel="noopener">Portal</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="appRoot" aria-live="polite"></main>
+
+    <footer class="site-footer">
+      <span>DLuz Games — Jogos criados com IA para jogar no navegador, Android e PC.</span>
+      <div class="footer-links">
+        <a href="https://dluzgames.com.br" target="_blank" rel="noopener">dluzgames.com.br</a>
+        <a href="https://www.youtube.com/@dluzgames" target="_blank" rel="noopener">YouTube @dluzgames</a>
+        <a href="/admin">Gerenciar Jogos</a>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast liquid-glass" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
