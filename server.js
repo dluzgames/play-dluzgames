@@ -359,7 +359,7 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'admin.html'));
 });
 
-app.use(express.static(PUBLIC_DIR, { maxAge: '1h' }));
+app.use(express.static(PUBLIC_DIR, { maxAge: 0, etag: true }));
 
 app.get('*', (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
