@@ -19,7 +19,7 @@ const UPLOADED_GAMES_DIR = path.join(UPLOADS_DIR, 'games');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const PUBLIC_GAMES_DIR = path.join(PUBLIC_DIR, 'games');
 const GAMES_FILE = path.join(DATA_DIR, 'games.json');
-const SEED_FILE = path.join(DATA_DIR, 'games.seed.json');
+const SEED_FILE = path.join(ROOT_DIR, 'seed', 'games.seed.json');
 
 for (const dir of [DATA_DIR, UPLOADS_DIR, COVERS_DIR, DOWNLOADS_DIR, UPLOADED_GAMES_DIR, PUBLIC_GAMES_DIR]) {
   fs.mkdirSync(dir, { recursive: true });
